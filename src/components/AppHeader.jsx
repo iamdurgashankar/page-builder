@@ -1,0 +1,111 @@
+import React, { useRef, useState } from 'react';
+import { AppBar, Box, Button, Chip, IconButton, Toolbar, Tooltip, Typography } from '@mui/material';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import LightModeIcon from '@mui/icons-material/LightMode';
+import DownloadIcon from '@mui/icons-material/FileDownload';
+import UploadIcon from '@mui/icons-material/FileUpload';
+import TableIcon from '@mui/icons-material/TableView';
+import FactCheckIcon from '@mui/icons-material/FactCheck';
+import RestartIcon from '@mui/icons-material/RestartAlt';
+import { useBuilderStore, selectSnapshot } from '../store/useBuilderStore';
+import { useUiStore } from '../store/useUiStore';
+import { validateState } from '../services/validator';
+import { exportXlsx } from '../services/excelExporter';
+import { exportJson, readJsonFile } from '../services/jsonIO';
+import ValidationDialog from './ValidationDialog';
+import PreviewDialog from './PreviewDialog';
+import RegionsDialog from './RegionsDialog';
+import PublicIcon from '@mui/icons-material/Public';
+import BoltIcon from '@mui/icons-material/Bolt';
+import PasteIcon from '@mui/icons-material/ContentPaste';
+import QuickStartDialog from './QuickStartDialog';
+
+export default function AppHeader({ onNewPage }) {
+  const mode = useUiStore((s) => s.mode);
+  const toggleMode = useUiStore((s) => s.toggleMode);
+  const notify = useUiStore((s) => s.notify);
+  const dirty = useBuilderStore((s) => s.dirty);
+  const fileRef = useRef(null);
+  const [issues, setIssues] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [regionsOpen, setRegionsOpen] = useState(false);
+  const [quick, setQuick] = useState(null);
+  const regions = useBuilderStore((s) => s.regions);
+
+  const snapshot = () => selectSnapshot(useBuilderStore.getState());
+  const guard = () => !useBuilderStore.getState().dirty || window.confirm('You have unsaved changes that were not exported. Continue?');
+
+  const runValidation = () => {
+    const found = validateState(snapshot());
+    setIssues(found);
+    return found;
+  };
+
+  const onExportXlsx = async () => {
+    const found = runValidation();
+    if (found.some((i) => i.severity === 'error')) return notify('Fix validation errors before exporting', 'error');
+    try {
+      const name = await exportXlsx(snapshot());
+      useBuilderStore.getState().markSaved();
+      setIssues(found.length ? found : null);
+      notify(`Exported ${name}`, 'success');
+    } catch (e) {
+      notify(`Export failed: ${e.message}`, 'error');
+    }
+  };
+
+  const onExportJson = () => {
+    exportJson(snapshot());
+    useBuilderStore.getState().markSaved();
+    notify('JSON exported', 'success');
+  };
+
+  const onImport = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !guard()) return;
+    try {
+      useBuilderStore.getState().loadState(await readJsonFile(file));
+      notify('Page imported', 'success');
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const onReset = () => {
+    useBuilderStore.getState().reset();
+    onNewPage();
+    notify('Current page moved to Archived. Started a new page', 'info');
+  };
+
+  return (
+    <>
+      <AppBar position="static" color="default" elevation={1}>
+        <Toolbar variant="dense" sx={{ gap: 1, flexWrap: 'wrap' }}>
+          <Typography variant="h6" sx={{ mr: 1 }}>Page Builder</Typography>
+          <Chip size="small" label={dirty ? 'Unsaved (autosaved locally)' : 'Saved'} color={dirty ? 'warning' : 'success'} variant="outlined" />
+          <Box sx={{ flex: 1 }} />
+          <Button variant="outlined" startIcon={<BoltIcon />} onClick={() => setQuick(0)}>Quick start</Button>
+          <Button startIcon={<PasteIcon />} onClick={() => setQuick(1)}>Paste content</Button>
+          <Button startIcon={<PublicIcon />} onClick={() => setRegionsOpen(true)}>
+            Regions ({regions.filter((r) => r.enabled).length})
+          </Button>
+          <Button startIcon={<RestartIcon />} onClick={onReset}>New</Button>
+          <Button startIcon={<UploadIcon />} onClick={() => fileRef.current.click()}>Import JSON</Button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
+          <Button startIcon={<DownloadIcon />} onClick={onExportJson}>Export JSON</Button>
+          <Button startIcon={<TableIcon />} onClick={() => setPreview(snapshot())}>Preview</Button>
+          <Button startIcon={<FactCheckIcon />} onClick={runValidation}>Validate</Button>
+          <Button variant="contained" startIcon={<DownloadIcon />} onClick={onExportXlsx}>Export XLSX</Button>
+          <Tooltip title="Toggle dark mode">
+            <IconButton onClick={toggleMode}>{mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}</IconButton>
+          </Tooltip>
+        </Toolbar>
+      </AppBar>
+      <ValidationDialog open={!!issues} issues={issues || []} onClose={() => setIssues(null)} />
+      <PreviewDialog open={!!preview} state={preview} onClose={() => setPreview(null)} />
+      <RegionsDialog open={regionsOpen} onClose={() => setRegionsOpen(false)} />
+      <QuickStartDialog open={quick !== null} initialTab={quick ?? 0} onClose={() => setQuick(null)} />
+    </>
+  );
+}
