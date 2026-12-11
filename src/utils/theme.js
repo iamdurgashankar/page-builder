@@ -6,6 +6,7 @@ export const createAppTheme = (mode) =>
       mode,
       primary: { main: mode === 'dark' ? '#90caf9' : '#0b5cab' },
       secondary: { main: '#e07a1f' },
+      ...(mode === 'dark' && { divider: '#75818e' }),
       background:
         mode === 'dark'
           ? { default: '#121417', paper: '#1c2025' }
@@ -16,5 +17,8 @@ export const createAppTheme = (mode) =>
     components: {
       MuiTextField: { defaultProps: { size: 'small', fullWidth: true } },
       MuiButton: { defaultProps: { size: 'small' } },
+      ...(mode === 'dark' && {
+        MuiTableCell: { styleOverrides: { root: ({ theme }) => ({ borderBottomColor: theme.palette.divider }) } },
+      }),
     },
   });

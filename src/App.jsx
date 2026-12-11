@@ -9,14 +9,7 @@ import { createAppTheme } from './utils/theme';
 export default function App() {
   const mode = useUiStore((s) => s.mode);
   const theme = useMemo(() => createAppTheme(mode), [mode]);
-  const [welcomeOpen, setWelcomeOpen] = useState(() => {
-    try {
-      return window.localStorage.getItem('npi-page-builder-v3') === null;
-    } catch (error) {
-      console.warn('Unable to check saved pages in local storage:', error);
-      return false;
-    }
-  });
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [pageName, setPageName] = useState('');
   const promptForNewPage = () => {
     setPageName('');

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppBar, Box, Button, Chip, IconButton, Toolbar, Tooltip, Typography } from '@mui/material';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
@@ -19,6 +19,7 @@ import PublicIcon from '@mui/icons-material/Public';
 import BoltIcon from '@mui/icons-material/Bolt';
 import PasteIcon from '@mui/icons-material/ContentPaste';
 import QuickStartDialog from './QuickStartDialog';
+import { shouldShowDailyQuickStart } from '../utils/dailyQuickStart';
 
 export default function AppHeader({ onNewPage }) {
   const mode = useUiStore((s) => s.mode);
@@ -31,6 +32,15 @@ export default function AppHeader({ onNewPage }) {
   const [regionsOpen, setRegionsOpen] = useState(false);
   const [quick, setQuick] = useState(null);
   const regions = useBuilderStore((s) => s.regions);
+
+  useEffect(() => {
+    try {
+      if (shouldShowDailyQuickStart(window.localStorage)) setQuick(0);
+    } catch (error) {
+      console.warn('Unable to save the daily Quick Start preference:', error);
+      setQuick(0);
+    }
+  }, []);
 
   const snapshot = () => selectSnapshot(useBuilderStore.getState());
   const guard = () => !useBuilderStore.getState().dirty || window.confirm('You have unsaved changes that were not exported. Continue?');
