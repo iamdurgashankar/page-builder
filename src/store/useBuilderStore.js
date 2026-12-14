@@ -68,18 +68,23 @@ const archiveEntry = (s) => ({
   snapshot: clone(selectSnapshot(s)),
 });
 
-const initialState = () => {
-  const base = baseOf(defaultPagePath(DEFAULT_SITE));
+const initialState = (site = DEFAULT_SITE) => {
+  const base = baseOf(defaultPagePath(site));
   return {
-    site: DEFAULT_SITE,
+    site,
     regions: clone(DEFAULT_REGIONS),
-    page: { documentPath: defaultPagePath(DEFAULT_SITE), ...clone(COMPONENT_TYPES['page-standard'].defaults) },
+    page: { documentPath: defaultPagePath(site), ...clone(COMPONENT_TYPES['page-standard'].defaults) },
     pageMeta: { documentPath: `${base}-page-meta`, ...clone(COMPONENT_TYPES['page-standard-meta'].defaults) },
     components: [],
     archive: [],
     selectedId: 'page',
     dirty: false,
   };
+};
+
+const freshPage = (s, archive = s.archive) => {
+  const site = s.regions.find((r) => r.enabled && r.site.trim())?.site.trim() || s.site;
+  return { ...initialState(site), regions: s.regions, archive };
 };
 
 export const useBuilderStore = create(
@@ -250,8 +255,9 @@ export const useBuilderStore = create(
       reset: () =>
         set((s) => {
           const archive = hasContent(s) ? [archiveEntry(s), ...s.archive] : s.archive;
-          return { ...initialState(), regions: s.regions, archive };
+          return freshPage(s, archive);
         }),
+      discardCurrentPage: () => set((s) => freshPage(s)),
       markSaved: () => set({ dirty: false }),
 
       // Loads an archived page into the editor (archiving the current one) and removes it from the archive.

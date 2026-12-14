@@ -7,6 +7,7 @@ import UploadIcon from '@mui/icons-material/FileUpload';
 import TableIcon from '@mui/icons-material/TableView';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import RestartIcon from '@mui/icons-material/RestartAlt';
+import ClearIcon from '@mui/icons-material/DeleteSweepOutlined';
 import { useBuilderStore, selectSnapshot } from '../store/useBuilderStore';
 import { useUiStore } from '../store/useUiStore';
 import { validateState } from '../services/validator';
@@ -18,7 +19,9 @@ import RegionsDialog from './RegionsDialog';
 import PublicIcon from '@mui/icons-material/Public';
 import BoltIcon from '@mui/icons-material/Bolt';
 import PasteIcon from '@mui/icons-material/ContentPaste';
+import CategoryIcon from '@mui/icons-material/CategoryOutlined';
 import QuickStartDialog from './QuickStartDialog';
+import ComponentDefinitionsDialog from './ComponentDefinitionsDialog';
 import { shouldShowDailyQuickStart } from '../utils/dailyQuickStart';
 
 export default function AppHeader({ onNewPage }) {
@@ -30,6 +33,7 @@ export default function AppHeader({ onNewPage }) {
   const [issues, setIssues] = useState(null);
   const [preview, setPreview] = useState(null);
   const [regionsOpen, setRegionsOpen] = useState(false);
+  const [definitionsOpen, setDefinitionsOpen] = useState(false);
   const [quick, setQuick] = useState(null);
   const regions = useBuilderStore((s) => s.regions);
 
@@ -88,6 +92,12 @@ export default function AppHeader({ onNewPage }) {
     notify('Current page moved to Archived. Started a new page', 'info');
   };
 
+  const onResetCurrent = () => {
+    if (!window.confirm('Reset the current page? Its content will be permanently discarded and will not be archived. Existing archived pages will not be changed.')) return;
+    useBuilderStore.getState().discardCurrentPage();
+    notify('Current page reset. Archived pages were kept.', 'info');
+  };
+
   return (
     <>
       <AppBar position="static" color="default" elevation={1}>
@@ -95,12 +105,14 @@ export default function AppHeader({ onNewPage }) {
           <Typography variant="h6" sx={{ mr: 1 }}>Page Builder</Typography>
           <Chip size="small" label={dirty ? 'Unsaved (autosaved locally)' : 'Saved'} color={dirty ? 'warning' : 'success'} variant="outlined" />
           <Box sx={{ flex: 1 }} />
+          <Button startIcon={<CategoryIcon />} onClick={() => setDefinitionsOpen(true)}>Import script</Button>
           <Button variant="outlined" startIcon={<BoltIcon />} onClick={() => setQuick(0)}>Quick start</Button>
           <Button startIcon={<PasteIcon />} onClick={() => setQuick(1)}>Paste content</Button>
           <Button startIcon={<PublicIcon />} onClick={() => setRegionsOpen(true)}>
             Regions ({regions.filter((r) => r.enabled).length})
           </Button>
           <Button startIcon={<RestartIcon />} onClick={onReset}>New</Button>
+          <Button startIcon={<ClearIcon />} onClick={onResetCurrent}>Reset current</Button>
           <Button startIcon={<UploadIcon />} onClick={() => fileRef.current.click()}>Import JSON</Button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
           <Button startIcon={<DownloadIcon />} onClick={onExportJson}>Export JSON</Button>
@@ -115,6 +127,7 @@ export default function AppHeader({ onNewPage }) {
       <ValidationDialog open={!!issues} issues={issues || []} onClose={() => setIssues(null)} />
       <PreviewDialog open={!!preview} state={preview} onClose={() => setPreview(null)} />
       <RegionsDialog open={regionsOpen} onClose={() => setRegionsOpen(false)} />
+      <ComponentDefinitionsDialog open={definitionsOpen} onClose={() => setDefinitionsOpen(false)} />
       <QuickStartDialog open={quick !== null} initialTab={quick ?? 0} onClose={() => setQuick(null)} />
     </>
   );

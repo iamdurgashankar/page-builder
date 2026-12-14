@@ -4,11 +4,11 @@ import { yupResolver } from '@hookform/resolvers/yup';
 
 /**
  * Binds a react-hook-form instance to store data: store changes flow into the form
- * (via `values`) and user edits flow back through `onChange`.
+ * and user edits flow back through `onChange`.
  */
 export function useSyncedForm(data, onChange, schema) {
   const form = useForm({
-    values: data,
+    defaultValues: data,
     resolver: schema ? yupResolver(schema) : undefined,
     mode: 'onChange',
   });
@@ -16,6 +16,10 @@ export function useSyncedForm(data, onChange, schema) {
   latest.current = data;
   const handler = useRef(onChange);
   handler.current = onChange;
+
+  useEffect(() => {
+    if (JSON.stringify(form.getValues()) !== JSON.stringify(data)) form.reset(data);
+  }, [data, form]);
 
   useEffect(() => {
     const sub = form.watch((values) => {
