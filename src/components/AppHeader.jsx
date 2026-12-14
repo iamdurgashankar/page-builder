@@ -22,7 +22,7 @@ import PasteIcon from '@mui/icons-material/ContentPaste';
 import CategoryIcon from '@mui/icons-material/CategoryOutlined';
 import QuickStartDialog from './QuickStartDialog';
 import ComponentDefinitionsDialog from './ComponentDefinitionsDialog';
-import { shouldShowDailyQuickStart } from '../utils/dailyQuickStart';
+import { watchDailyQuickStart } from '../utils/dailyQuickStart';
 
 export default function AppHeader({ onNewPage }) {
   const mode = useUiStore((s) => s.mode);
@@ -35,16 +35,27 @@ export default function AppHeader({ onNewPage }) {
   const [regionsOpen, setRegionsOpen] = useState(false);
   const [definitionsOpen, setDefinitionsOpen] = useState(false);
   const [quick, setQuick] = useState(null);
+  const quickRef = useRef(quick);
+  quickRef.current = quick;
+  const dailyMemory = useRef({});
+  const dailyMonitor = useRef(null);
   const regions = useBuilderStore((s) => s.regions);
 
   useEffect(() => {
-    try {
-      if (shouldShowDailyQuickStart(window.localStorage)) setQuick(0);
-    } catch (error) {
-      console.warn('Unable to save the daily Quick Start preference:', error);
-      setQuick(0);
-    }
+    dailyMonitor.current = watchDailyQuickStart({
+      win: window,
+      doc: document,
+      isBlocked: () => quickRef.current === 1 || useBuilderStore.getState().dirty,
+      onDue: () => setQuick(0),
+      onError: (error) => console.warn('Unable to save the daily Quick Start preference:', error),
+      memory: dailyMemory.current,
+    });
+    return () => dailyMonitor.current.dispose();
   }, []);
+
+  useEffect(() => {
+    dailyMonitor.current?.check();
+  }, [quick]);
 
   const snapshot = () => selectSnapshot(useBuilderStore.getState());
   const guard = () => !useBuilderStore.getState().dirty || window.confirm('You have unsaved changes that were not exported. Continue?');
