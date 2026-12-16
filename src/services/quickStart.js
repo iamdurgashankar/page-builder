@@ -33,3 +33,15 @@ export function deriveQuickStart({ site, supplier, pageName, category = 'sc' }) 
     supplierSlug,
   };
 }
+
+export function finishQuickStart(store, form, items) {
+  const supplier = form.supplier.trim();
+  const pageName = form.pageName.trim();
+  const createPage = !!(supplier || pageName);
+  if (createPage) {
+    const derived = deriveQuickStart({ ...form, supplier, pageName, site: store.getState().site });
+    store.getState().applyQuickStart(derived, PRESETS[form.preset].types);
+  }
+  if (items.length) store.getState().addBlueprints(items);
+  return createPage;
+}

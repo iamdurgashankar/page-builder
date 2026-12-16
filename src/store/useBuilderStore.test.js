@@ -5,6 +5,8 @@ import { createServer } from 'vite';
 let server;
 let store;
 let deriveQuickStart;
+let finishQuickStart;
+let parseContent;
 let buildRows;
 let documentPathIndex;
 let defaultRegions;
@@ -19,7 +21,8 @@ before(async () => {
   };
   server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   ({ useBuilderStore: store } = await server.ssrLoadModule('/src/store/useBuilderStore.js'));
-  ({ deriveQuickStart } = await server.ssrLoadModule('/src/services/quickStart.js'));
+  ({ deriveQuickStart, finishQuickStart } = await server.ssrLoadModule('/src/services/quickStart.js'));
+  ({ parseContent } = await server.ssrLoadModule('/src/services/contentParser.js'));
   ({ buildRows } = await server.ssrLoadModule('/src/services/templateMapper.js'));
   const { TEMPLATE_COLUMNS, H, normalizeHeader } = await server.ssrLoadModule('/src/constants/templateColumns.js');
   documentPathIndex = TEMPLATE_COLUMNS.findIndex((column) => normalizeHeader(column) === normalizeHeader(H.DOCUMENT_PATH));
@@ -97,4 +100,33 @@ test('resetting the current page discards it without changing archived pages or 
   assert.deepEqual(persisted.archive, archive);
   assert.equal(persisted.page.title, '');
   assert.deepEqual(persisted.components, []);
+});
+
+test('wizard details and pasted content create one page with the chosen layout and region', () => {
+  store.setState(initial);
+  chooseRegions('emea');
+  store.getState().setPage({ title: 'Existing page' });
+  const form = { supplier: 'Acme', pageName: 'Sensors', category: 'sc', preset: 'simple' };
+  const items = parseContent('# Overview\n\nUseful sensors.');
+  assert.equal(finishQuickStart(store, form, items), true);
+  const state = store.getState();
+  assert.equal(state.page.title, 'Acme Sensors');
+  assert.match(state.page.documentPath, /\/farnell-emea\/common\/pages\/sc\/acme\/sensors$/);
+  assert.deepEqual(state.components.map((component) => component.type), ['simple-header', 'rich-text', 'rich-text', 'rich-text']);
+  assert.equal(state.components[3].data.title, 'Overview');
+  assert.match(state.components[3].data.richText, /Useful sensors/);
+  assert.equal(state.archive[0].snapshot.page.title, 'Existing page');
+  const persisted = JSON.parse(globalThis.localStorage.getItem('npi-page-builder-v3')).state;
+  assert.equal(persisted.components[3].data.title, 'Overview');
+});
+
+test('pasting without wizard details adds to the current page without archiving it', () => {
+  store.setState(initial);
+  store.getState().setPage({ title: 'Current page' });
+  const form = { supplier: ' ', pageName: '', category: 'sc', preset: 'supplier' };
+  assert.equal(finishQuickStart(store, form, parseContent('# Details')), false);
+  const state = store.getState();
+  assert.equal(state.page.title, 'Current page');
+  assert.equal(state.components[0].data.title, 'Details');
+  assert.equal(state.archive.length, 0);
 });
