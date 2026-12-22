@@ -134,7 +134,7 @@ export const COMPONENT_TYPES = {
     element: 'Rich Text',
     defaults: { ...OPT_TITLE_DEFAULTS, richText: '' },
     options: ['Show more', 'Narrow width layout', 'Fixed Column Width', ...SPACING, 'Theme', 'Anchor ID'],
-    fields: [...OPT_TITLE_FIELDS, area('richText', 'Rich Text HTML', 12, { mono: true })],
+    fields: [...OPT_TITLE_FIELDS, area('richText', 'Rich Text HTML', 12, { mono: true, convertPastedText: true })],
   },
   'rich-text-with-optional-image': {
     label: 'Rich Text + Image',
@@ -147,7 +147,7 @@ export const COMPONENT_TYPES = {
     fields: [
       ...OPT_TITLE_FIELDS,
       ...imageFields(IMAGE_ROOTS.richText),
-      area('richText', 'Rich Text HTML', 10, { mono: true }),
+      area('richText', 'Rich Text HTML', 10, { mono: true, convertPastedText: true }),
       ...CTA_FIELDS,
     ],
   },

@@ -9,6 +9,8 @@ let finishQuickStart;
 let parseContent;
 let buildRows;
 let documentPathIndex;
+let textIndex;
+let htmlForPaste;
 let defaultRegions;
 let initial;
 
@@ -26,6 +28,8 @@ before(async () => {
   ({ buildRows } = await server.ssrLoadModule('/src/services/templateMapper.js'));
   const { TEMPLATE_COLUMNS, H, normalizeHeader } = await server.ssrLoadModule('/src/constants/templateColumns.js');
   documentPathIndex = TEMPLATE_COLUMNS.findIndex((column) => normalizeHeader(column) === normalizeHeader(H.DOCUMENT_PATH));
+  textIndex = TEMPLATE_COLUMNS.findIndex((column) => normalizeHeader(column) === normalizeHeader(H.TEXT));
+  ({ htmlForPaste } = await server.ssrLoadModule('/src/utils/textToHtml.js'));
   initial = store.getState();
   defaultRegions = initial.regions;
 });
@@ -129,4 +133,18 @@ test('pasting without wizard details adds to the current page without archiving 
   assert.equal(state.page.title, 'Current page');
   assert.equal(state.components[0].data.title, 'Details');
   assert.equal(state.archive.length, 0);
+});
+
+test('converted rich text is retained in state and exported to the Text column', () => {
+  store.setState(initial);
+  for (const type of ['rich-text', 'rich-text-with-optional-image']) {
+    store.getState().addComponent(type);
+    const id = store.getState().selectedId;
+    store.getState().updateComponentData(id, { richText: htmlForPaste('Line one\nLine two', '', 0, 0) });
+  }
+  const state = store.getState();
+  assert.deepEqual(state.components.map((component) => component.data.richText),
+    ['<p>Line one<br/>Line two</p>', '<p>Line one<br/>Line two</p>']);
+  assert.deepEqual(buildRows(state).slice(2).map((row) => row[textIndex]),
+    ['<p>Line one<br/>Line two</p>', '<p>Line one<br/>Line two</p>']);
 });

@@ -1,7 +1,8 @@
 // Turns pasted text / HTML / Markdown into component blueprints: [{ type, data }].
 
+import { escapeHtml } from '../utils/textToHtml';
+
 const looksLikeHtml = (s) => /<\/?(h[1-6]|p|ul|ol|li|div|img|a|br|table|strong|em)\b/i.test(s);
-const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Plain text / Markdown -> [{ kind: 'heading'|'html'|'image', ... }]
 function blocksFromText(text) {
