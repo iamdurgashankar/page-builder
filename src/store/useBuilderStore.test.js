@@ -12,6 +12,7 @@ let documentPathIndex;
 let textIndex;
 let htmlForPaste;
 let defaultRegions;
+let validateState;
 let initial;
 
 before(async () => {
@@ -30,6 +31,7 @@ before(async () => {
   documentPathIndex = TEMPLATE_COLUMNS.findIndex((column) => normalizeHeader(column) === normalizeHeader(H.DOCUMENT_PATH));
   textIndex = TEMPLATE_COLUMNS.findIndex((column) => normalizeHeader(column) === normalizeHeader(H.TEXT));
   ({ htmlForPaste } = await server.ssrLoadModule('/src/utils/textToHtml.js'));
+  ({ validateState } = await server.ssrLoadModule('/src/services/validator.js'));
   initial = store.getState();
   defaultRegions = initial.regions;
 });
@@ -147,4 +149,22 @@ test('converted rich text is retained in state and exported to the Text column',
     ['<p>Line one<br/>Line two</p>', '<p>Line one<br/>Line two</p>']);
   assert.deepEqual(buildRows(state).slice(2).map((row) => row[textIndex]),
     ['<p>Line one<br/>Line two</p>', '<p>Line one<br/>Line two</p>']);
+});
+
+test('unfinished rich-text drafts survive autosave and prevent XLSX export', () => {
+  store.setState(initial);
+  store.getState().setPage({ title: 'Page' });
+  for (const type of ['rich-text', 'rich-text-with-optional-image']) {
+    store.getState().addComponent(type);
+    const id = store.getState().selectedId;
+    store.getState().updateComponentData(id, { richTextDraft: { html: '<p>Draft</p>' } });
+  }
+  const persisted = JSON.parse(globalThis.localStorage.getItem('npi-page-builder-v3')).state;
+  assert.ok(persisted.components.every((component) => component.data.richTextDraft.html === '<p>Draft</p>'));
+  assert.equal(validateState(store.getState()).filter((issue) => issue.message.includes('rich text draft')).length, 2);
+  for (const component of store.getState().components) {
+    store.getState().updateComponentData(component.id, { richText: component.data.richTextDraft.html, richTextDraft: null });
+  }
+  assert.equal(validateState(store.getState()).filter((issue) => issue.message.includes('rich text draft')).length, 0);
+  assert.deepEqual(buildRows(store.getState()).slice(2).map((row) => row[textIndex]), ['<p>Draft</p>', '<p>Draft</p>']);
 });

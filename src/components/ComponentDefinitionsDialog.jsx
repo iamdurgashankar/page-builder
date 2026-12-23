@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
   IconButton, List, ListItemButton, ListItemText, Stack, TextField, Tooltip, Typography,
@@ -7,6 +7,8 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import { uid } from '../utils/helpers';
 import { definitionError, readDefinitions, writeDefinitions } from '../utils/componentDefinitions';
+import { generateImportScript } from '../utils/importScript';
+import { downloadBlob } from '../utils/download';
 
 const newDefinition = () => ({ id: uid(), name: '', documentType: '', nodeType: '', catalogPath: '', fields: [] });
 const newField = () => ({ id: uid(), name: '', path: '', type: '', column: '', required: false, multiple: false });
@@ -17,8 +19,19 @@ export default function ComponentDefinitionsDialog({ open, onClose }) {
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [storageReady, setStorageReady] = useState(false);
+  const [importerTemplate, setImporterTemplate] = useState(null);
+  const loadVersion = useRef(0);
+  const generated = useMemo(() => {
+    if (importerTemplate === null) return null;
+    const active = draft
+      ? [...definitions.filter((item) => item.id !== draft.id), draft]
+      : definitions;
+    return generateImportScript(importerTemplate, active);
+  }, [definitions, draft, importerTemplate]);
 
   useEffect(() => {
+    loadVersion.current += 1;
+    setImporterTemplate(null);
     if (!open) return;
     setDraft(null);
     setDirty(false);
@@ -31,6 +44,22 @@ export default function ComponentDefinitionsDialog({ open, onClose }) {
       setError(`Unable to load component definitions: ${e.message}`);
     }
   }, [open]);
+
+  const loadImporter = async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const version = ++loadVersion.current;
+    setImporterTemplate(null);
+    setError('');
+    try {
+      const text = await file.text();
+      if (version === loadVersion.current) setImporterTemplate(text);
+    } catch (e) {
+      if (version === loadVersion.current) setError(`Unable to read the importer: ${e.message}`);
+    }
+  };
 
   const canLeave = () => !dirty || window.confirm('Discard unsaved changes to this definition?');
   const close = () => { if (canLeave()) onClose(); };
@@ -84,15 +113,17 @@ export default function ComponentDefinitionsDialog({ open, onClose }) {
   };
 
   return (
-    <Dialog open={open} onClose={close} fullWidth maxWidth="lg">
+    <Dialog open={open} onClose={close} fullWidth maxWidth="xl">
       <DialogTitle>Generate import Groovy script</DialogTitle>
       <DialogContent dividers>
         <Alert severity="info" sx={{ mb: 2 }}>
-          These are local drafts for future configuration. They do not create CMS types, appear in Add, change XLSX exports,
-          or generate Groovy scripts. They are saved in this browser and are not included in page JSON exports.
+          The preview includes saved definitions and the current draft. Definitions are saved only in this browser; they do not
+          create CMS types, appear in Add, or change XLSX columns. Add any custom columns to your CSV separately.
+          Only flat, single-value String properties are supported. Select your importer locally to preview it; its contents
+          stay in browser memory and are cleared when this dialog closes.
         </Alert>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '230px minmax(0, 1fr)' }, gap: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '190px minmax(0, 1fr) minmax(0, 1.2fr)' }, gap: 2 }}>
           <Box>
             <Button fullWidth variant="outlined" startIcon={<AddIcon />} disabled={!storageReady}
               onClick={() => select(newDefinition())}>New definition</Button>
@@ -116,9 +147,10 @@ export default function ComponentDefinitionsDialog({ open, onClose }) {
               <TextField required label="Component name" value={draft.name} onChange={(e) => update({ name: e.target.value })} />
               <TextField required label="Document type" value={draft.documentType} onChange={(e) => update({ documentType: e.target.value })}
                 helperText="Importer document type, for example page-header" />
-              <TextField label="CMS node type" value={draft.nodeType} onChange={(e) => update({ nodeType: e.target.value })}
+              <TextField required label="CMS node type" value={draft.nodeType} onChange={(e) => update({ nodeType: e.target.value })}
                 placeholder="premierfarnellbrxm:pageheader" />
-              <TextField label="Component catalog path" value={draft.catalogPath} onChange={(e) => update({ catalogPath: e.target.value })} />
+              <TextField required label="Catalog component node name" value={draft.catalogPath} onChange={(e) => update({ catalogPath: e.target.value })}
+                helperText="Node name under the importer's common catalog, not a full path." />
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="subtitle2">Fields ({draft.fields.length})</Typography>
                 <Button startIcon={<AddIcon />} onClick={() => update({ fields: [...draft.fields, newField()] })}>Add field</Button>
@@ -132,9 +164,9 @@ export default function ComponentDefinitionsDialog({ open, onClose }) {
                   </Stack>
                   <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
                     <TextField required label="Field name" value={field.name} onChange={(e) => updateField(field.id, { name: e.target.value })} />
-                    <TextField label="CMS property / path" value={field.path} onChange={(e) => updateField(field.id, { path: e.target.value })} />
-                    <TextField label="CMS field type" value={field.type} onChange={(e) => updateField(field.id, { type: e.target.value })} />
-                    <TextField label="CSV column" value={field.column} onChange={(e) => updateField(field.id, { column: e.target.value })} />
+                    <TextField required label="CMS property name" value={field.path} onChange={(e) => updateField(field.id, { path: e.target.value })} />
+                    <TextField required label="CMS field type" value={field.type} onChange={(e) => updateField(field.id, { type: e.target.value })} helperText="String only" />
+                    <TextField required label="CSV column" value={field.column} onChange={(e) => updateField(field.id, { column: e.target.value })} />
                   </Box>
                   <FormControlLabel label="Required" control={<Checkbox checked={field.required} onChange={(e) => updateField(field.id, { required: e.target.checked })} />} />
                   <FormControlLabel label="Multiple values" control={<Checkbox checked={field.multiple} onChange={(e) => updateField(field.id, { multiple: e.target.checked })} />} />
@@ -145,6 +177,37 @@ export default function ComponentDefinitionsDialog({ open, onClose }) {
           ) : (
             <Typography color="text.secondary">Create or select a definition to edit its document type and fields.</Typography>
           )}
+          <Box sx={{ minWidth: 0 }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+              <Typography variant="subtitle1" fontWeight={600}>Script preview</Typography>
+              <Button variant="outlined" disabled={!storageReady || !generated?.script} onClick={() =>
+                downloadBlob(new Blob([generated.script], { type: 'text/plain;charset=utf-8' }), 'ImportNPIPages.groovy')
+              }>Download</Button>
+            </Stack>
+            <Button component="label" variant="outlined" sx={{ mb: 1 }}>
+              Select local importer
+              <input aria-label="Select local importer file" type="file" accept=".groovy,.txt" hidden onChange={loadImporter} />
+            </Button>
+            {generated && <Alert severity={generated.errors.length ? 'error' : 'success'} sx={{ mb: 1 }}>
+              {generated.errors.length ? `${generated.errors.length} configuration error(s). Fix these to generate the configured script.` : '0 configuration errors.'}
+            </Alert>}
+            {generated?.errors.length > 0 && (
+              <Box component="ul" sx={{ pl: 3, maxHeight: 180, overflow: 'auto', color: 'error.main' }}>
+                {generated.errors.map((message, index) => <li key={`${index}-${message}`}>{message}</li>)}
+              </Box>
+            )}
+            <Alert severity="warning" sx={{ mb: 1 }}>
+              Configuration checks only: Groovy syntax, CMS schema, catalog nodes and runtime behavior are not verified.
+              Review and test in a non-production BRXM environment before use.
+            </Alert>
+            <Typography variant="caption" color="text.secondary">
+              {!generated ? 'Select an importer to see the preview.' : generated.script ? 'Full generated importer' : 'Original importer (configuration is incomplete)'}
+            </Typography>
+            <Box component="pre" aria-label="Import script preview" tabIndex={0} sx={{
+              m: 0, p: 2, maxHeight: '65vh', overflow: 'auto', bgcolor: 'action.hover',
+              border: 1, borderColor: 'divider', borderRadius: 1, fontSize: 12, whiteSpace: 'pre',
+            }}>{generated?.script || importerTemplate || ''}</Box>
+          </Box>
         </Box>
       </DialogContent>
       <DialogActions><Button onClick={close}>Close</Button></DialogActions>

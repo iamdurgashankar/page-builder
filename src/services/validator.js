@@ -44,6 +44,10 @@ export function validateState({ page, pageMeta, components, regions }) {
     else track(c.documentPath, c.id, where);
     if (c.referenceOnly) return;
 
+    if (d.richTextDraft != null) {
+      add('error', c.id, where, 'Convert the rich text draft to HTML before exporting');
+    }
+
     def.fields
       ?.filter((f) => f.required)
       .forEach((f) => blank(d[f.name]) && add('error', c.id, where, `${f.label} is required`));

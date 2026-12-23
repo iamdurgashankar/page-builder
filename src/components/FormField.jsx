@@ -2,7 +2,7 @@ import React from 'react';
 import { Controller } from 'react-hook-form';
 import { Autocomplete, Box, Checkbox, FormControlLabel, MenuItem, TextField, Typography } from '@mui/material';
 import { imagePathFromInput } from '../utils/imagePaths';
-import { htmlForPaste } from '../utils/textToHtml';
+import RichTextField from './RichTextField';
 
 export function FormField({ control, name, label, type = 'text', options, multiline, rows, mono, helperText, required, imageRoot, convertPastedText }) {
   return (
@@ -10,6 +10,9 @@ export function FormField({ control, name, label, type = 'text', options, multil
       name={name}
       control={control}
       render={({ field, fieldState }) => {
+        if (convertPastedText) {
+          return <RichTextField control={control} field={field} fieldState={fieldState} name={name} label={label} rows={rows} required={required} />;
+        }
         if (imageRoot) {
           const value = field.value ?? '';
           const legacy = !!value && !value.startsWith(imageRoot);
@@ -68,23 +71,10 @@ export function FormField({ control, name, label, type = 'text', options, multil
             minRows={rows}
             maxRows={multiline ? Math.max(rows || 3, 20) : undefined}
             error={!!fieldState.error}
-            helperText={fieldState.error?.message || helperText || (convertPastedText
-              ? 'Plain text pasted into an empty or fully selected field converts to HTML; other pastes are unchanged.'
-              : undefined)}
+            helperText={fieldState.error?.message || helperText}
             InputLabelProps={type === 'select' ? { shrink: true } : undefined}
             inputProps={{
               ...(mono && { style: { fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 12 } }),
-              ...(convertPastedText && {
-                onPaste: (event) => {
-                  const text = event.clipboardData.getData('text/plain');
-                  const { value, selectionStart, selectionEnd } = event.currentTarget;
-                  const html = htmlForPaste(text, value, selectionStart, selectionEnd);
-                  if (html !== null) {
-                    event.preventDefault();
-                    field.onChange(html);
-                  }
-                },
-              }),
             }}
           >
             {type === 'select' &&
