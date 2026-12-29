@@ -1,5 +1,5 @@
-import React from 'react';
-import { useFieldArray } from 'react-hook-form';
+import React, { useEffect } from 'react';
+import { useFieldArray, useWatch } from 'react-hook-form';
 import {
   Accordion, AccordionDetails, AccordionSummary, Box, Button, Divider, IconButton, Stack, Typography,
 } from '@mui/material';
@@ -10,7 +10,7 @@ import { DocPicker, FormField } from '../components/FormField';
 import { useSyncedForm } from './useSyncedForm';
 import { gridSx } from './FieldsForm';
 import { useBuilderStore } from '../store/useBuilderStore';
-import { COMPONENT_TYPES, CTA_FIELDS, PICKLISTS, OPT_TITLE_FIELDS, TARGETS } from '../constants/componentTypes';
+import { CTA_FIELDS, PICKLISTS, OPT_TITLE_FIELDS, TARGETS } from '../constants/componentTypes';
 import { MAX_BANNERS, MAX_PRODUCT_LINKS, MAX_TITLED_LISTS, MAX_VIDEOS, LIST_LINK_FIELDS, listLinkCapacity } from '../constants/templateColumns';
 
 const full = { gridColumn: { md: '1 / -1' } };
@@ -83,7 +83,13 @@ function usePaths(types, excludeId) {
 function PathListForm({ data, onChange, name, label, itemLabel, max, types, excludeId, withCta }) {
   const { control } = useSyncedForm(data, onChange);
   const { fields, append, remove } = useFieldArray({ control, name });
+  const paths = useWatch({ control, name });
   const options = usePaths(types, excludeId);
+  useEffect(() => {
+    if (fields.length < max && (!fields.length || paths?.[fields.length - 1]?.path?.trim())) {
+      append({ path: '' }, { shouldFocus: false });
+    }
+  }, [append, fields.length, max, paths]);
   return (
     <>
       <TitleFields control={control} />
@@ -93,7 +99,7 @@ function PathListForm({ data, onChange, name, label, itemLabel, max, types, excl
           <Box key={f.id}>
             <Stack direction="row" justifyContent="space-between" alignItems="center">
               <Typography variant="body2" color="text.secondary">{itemLabel} {i + 1}</Typography>
-              <IconButton size="small" color="error" onClick={() => remove(i)}>
+              <IconButton size="small" color="error" aria-label={`Remove ${itemLabel.toLowerCase()} ${i + 1}`} onClick={() => remove(i)}>
                 <DeleteIcon fontSize="small" />
               </IconButton>
             </Stack>
@@ -118,7 +124,7 @@ export const ProductBannerCollectionForm = ({ data, onChange, id }) => (
 
 export const BannerCollectionForm = ({ data, onChange, id }) => (
   <PathListForm data={data} onChange={onChange} name="banners" label="Banners" itemLabel="Banner"
-    max={MAX_BANNERS} types={Object.keys(COMPONENT_TYPES).filter((t) => t.includes('banner') && t !== 'collection-banners')}
+    max={MAX_BANNERS} types={['banner-standard']}
     excludeId={id} withCta />
 );
 
